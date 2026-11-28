@@ -20,6 +20,7 @@ in
   extraEmacsPackages ? epkgs: [ ],
   package ? pkgs.emacs,
   override ? (self: super: { }),
+  quickStart ? false,
 }:
 let
   isOrgModeFile =
@@ -69,6 +70,57 @@ let
       errorFun = if (alwaysEnsure != null && alwaysEnsure) then builtins.trace else throw;
     in
     errorFun "Emacs package ${name}, declared wanted with use-package, not found." null;
+
+  quickStartPkgFn = (
+    elpa-pkgs:
+    (
+      if quickStart then
+        (pkgs.runCommand "emacs-overlay-package-quickstart"
+          {
+            nativeBuildInputs = [ package ];
+          }
+          # TODO: Don't duplicate load-path due to symlinks of the same
+          # directories.  Because of the quick start file doesn't "provide" its
+          # own name, for usage, load must be used instead of require, find a
+          # way to do require.
+          (
+            ''
+
+              set -x
+
+              LISPDIR=$out/share/emacs/site-lisp
+              mkdir -p "$LISPDIR"
+              QUICKSTART_FILE=$out/emacs-overlay-package-quickstart.el
+
+              SITE_START_SUFFIX=share/emacs/site-lisp/site-start.el
+              cat ${package}/$SITE_START_SUFFIX > $out/$SITE_START_SUFFIX
+              cat >> $out/$SITE_START_SUFFIX <<EOF
+              (setq package-quickstart t)
+              (setq package-quickstart-file \"$QUICKSTART_FILE\")
+              EOF
+
+              emacs --batch --eval "(progn
+                (package-initialize)
+                (setq package-quickstart-file \"$QUICKSTART_FILE\")
+                (setq package-directory-list (append package-directory-list '(
+            ''
+            + (lib.concatMapStringsSep " " (pkg: ''
+              \"${pkg}/share/emacs/site-lisp/elpa\"
+            '') elpa-pkgs)
+            + ''
+              )))
+                (package-quickstart-refresh)
+                (byte-compile-file \"$out/$SITE_START_SUFFIX\")
+              )"
+
+            ''
+          )
+        )
+      else
+        null
+    )
+  );
+
 in
 emacsWithPackages (
   epkgs:
@@ -109,5 +161,10 @@ emacsWithPackages (
           packageRequires = usePkgs ++ extraPkgs;
         };
   in
-  usePkgs ++ extraPkgs ++ [ defaultInitFilePkg ]
+  usePkgs
+  ++ extraPkgs
+  ++ [
+    defaultInitFilePkg
+    (quickStartPkgFn (usePkgs ++ extraPkgs))
+  ]
 )

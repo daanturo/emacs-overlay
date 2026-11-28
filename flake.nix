@@ -107,7 +107,48 @@
         }
       );
 
-      packages = forAllSystems (system: packages'.${system}.packages);
+      packages = (
+        lib.foldl' lib.recursiveUpdate { } [
+          (forAllSystems (system: packages'.${system}.packages))
+          (
+            let
+              pkgs = importPkgs nixpkgs { system = "x86_64-linux"; };
+              attrs = {
+                alwaysEnsure = true;
+                config = ''
+                  (use-package dash)
+                  (use-package corfu)
+                  (use-package consult)
+                  (use-package embark)
+                  (use-package marginalia)
+                  (use-package vertico)
+                  (use-package lsp-mode)
+                  (use-package magit)
+                '';
+              };
+            in
+            {
+              "x86_64-linux".qs = (
+                (pkgs.emacsWithPackagesFromUsePackage (
+                  {
+                    quickStart = true;
+                  }
+                  // attrs
+                ))
+              );
+              "x86_64-linux".no-qs = (
+                pkgs.emacsWithPackagesFromUsePackage (
+                  {
+                    quickStart = false;
+                  }
+                  // attrs
+                )
+              );
+            }
+          )
+        ]
+      );
+
       lib = forAllSystems (system: packages'.${system}.lib);
     };
 }

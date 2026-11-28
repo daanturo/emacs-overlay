@@ -138,6 +138,11 @@ required in a user's config via =use-package= or =leaf=.
             patches = [ ./weechat-el.patch ];
           });
         };
+
+        # Provide package-quickstart for packages installed by the config file and extraEmacsPackages, usage in Emacs config:
+        # (load "emacs-overlay-quickstart")
+        quickStart = true;
+
       })
     ];
   }
