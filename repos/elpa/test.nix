@@ -6,4 +6,5 @@ let
     ];
   };
 
-in pkgs.emacs.pkgs
+in
+pkgs.emacs.pkgs

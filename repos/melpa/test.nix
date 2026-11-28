@@ -6,6 +6,7 @@ let
     ];
   };
 
-in {
+in
+{
   inherit (pkgs.emacs.pkgs) melpaStablePackages melpaPackages;
 }
